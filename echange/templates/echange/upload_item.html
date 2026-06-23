@@ -1,0 +1,193 @@
+{% extends 'base.html' %}
+{% load static %} {# If you prefer to link to external JS files #}
+
+{% block title %}Upload Lesson Exchange Item{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="card">
+        <div class="card-body">
+            <h2 class="card-title text-center mb-4">Share Files or Images</h2>
+
+            <form method="post" enctype="multipart/form-data" id="uploadForm">
+                {% csrf_token %}
+
+                {# Display form errors */}
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+                        {% for error in form.non_field_errors %}
+                            {{ error }}<br>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                {# Item Type Radio Buttons */}
+                <div class="mb-3">
+                    <label class="form-label"><strong>Item Type</strong></label><br>
+                    {% if form.item_type.errors %}
+                        <div class="text-danger">{{ form.item_type.errors }}</div>
+                    {% endif %}
+                    {% for radio in form.item_type %}
+                        <div class="form-check form-check-inline">
+                            {{ radio.tag }}
+                            <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+                        </div>
+                    {% endfor %}
+                </div>
+
+                {# Level Field (Top-level choice field) #}
+                <div class="mb-3">
+                    {{ form.level.label_tag }}
+                    {% if form.level.errors %}<div class="text-danger">{{ form.level.errors }}</div>{% endif %}
+                    {{ form.level }}
+                 </div>
+
+                {# Unite (Subject) Field (Cascading dropdown) #}
+                <div class="mb-3">
+                    {{ form.unite.label_tag }}
+                    {% if form.unite.errors %}<div class="text-danger">{{ form.unite.errors }}</div>{% endif %}
+                    {{ form.unite }} {# This will be populated by AJAX #}
+                </div>
+
+                {# Chapter Field (Cascading dropdown) #}
+                <div class="mb-3">
+                    {{ form.chapter.label_tag }}
+                    {% if form.chapter.errors %}<div class="text-danger">{{ form.chapter.errors }}</div>{% endif %}
+                    {{ form.chapter }} {# This will be populated by AJAX #}
+                </div>
+
+                {# Files and Images Upload Field #}
+                <div class="mb-3">
+                    {{ form.files_and_images.label_tag }}
+                    {% if form.files_and_images.help_text %}
+                        <small class="form-text text-muted mb-2">{{ form.files_and_images.help_text|safe }}</small>
+                    {% endif %}
+                    {% if form.files_and_images.errors %}<div class="text-danger">{{ form.files_and_images.errors }}</div>{% endif %}
+                    {{ form.files_and_images }}
+                </div>
+
+                {# Submit Button */}
+                <div class="text-center">
+                    <button type="submit" class="btn btn-primary btn-lg">Upload Item</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Helper function to populate a select dropdown
+    function populateSelect(selectElement, data, placeholderText) {
+        selectElement.innerHTML = ''; // Clear existing options
+        
+        let placeholderOption = document.createElement('option');
+        placeholderOption.value = ''; // Crucial for values that might be required or filtered
+        placeholderOption.textContent = placeholderText;
+        selectElement.appendChild(placeholderOption);
+
+        data.forEach(item => {
+            let option = document.createElement('option');
+            option.value = item.id;
+            option.textContent = item.text;
+            selectElement.appendChild(option);
+        });
+        selectElement.disabled = false; // Enable the select element
+    }
+    
+    // Function to handle cascading dropdowns
+    function setupCascadingDropdowns() {
+        const levelSelect = document.getElementById('id_level');
+        const uniteSelect = document.getElementById('id_unite');
+        const chapterSelect = document.getElementById('id_chapter');
+
+        // --- Initial State Logic ---
+        // Disable subsequent selects if their parent is empty or a placeholder
+        // The first option in levelSelect is typically the placeholder ('', 'Choisir niveau')
+        if (levelSelect.value === '' || levelSelect.value === null) { 
+            uniteSelect.disabled = true;
+        }
+        if (uniteSelect.value === '' || uniteSelect.value === null) {
+            chapterSelect.disabled = true;
+        }
+        
+        // --- AJAX Fetching Logic ---
+        levelSelect.addEventListener('change', function() {
+            const level = this.value;
+            // Reset and disable subsequent fields
+            uniteSelect.innerHTML = '<option value="">---------</option>'; 
+            chapterSelect.innerHTML = '<option value="">---------</option>';
+            uniteSelect.disabled = true;
+            chapterSelect.disabled = true;
+
+            if (level) { // Ensure level is not the empty placeholder
+                // Fetch Unites (Subjects)
+                fetch(`/lesson_exchange/ajax/load-unites/?level_value=${level}`)
+                    .then(response => {
+                        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                        return response.json();
+                    })
+                    .then(data => {
+                        populateSelect(uniteSelect, data.unites, '-- Select Subject (Unité) --');
+                        uniteSelect.disabled = false;
+                        // When level changes, reset chapter too
+                        chapterSelect.innerHTML = '<option value="">---------</option>';
+                        chapterSelect.disabled = true;
+                    })
+                    .catch(error => {
+                        console.error('Error fetching unites:', error);
+                        uniteSelect.innerHTML = '<option value="">Error loading subjects</option>';
+                        uniteSelect.disabled = true;
+                    });
+            }
+        });
+
+        uniteSelect.addEventListener('change', function() {
+            const uniteId = this.value;
+            chapterSelect.innerHTML = '<option value="">---------</option>'; // Clear and reset
+            chapterSelect.disabled = true;
+
+            if (uniteId) {
+                // Fetch Chapters
+                fetch(`/lesson_exchange/ajax/load-chapters/?unite_id=${uniteId}`)
+                    .then(response => {
+                        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                        return response.json();
+                    })
+                    .then(data => {
+                        populateSelect(chapterSelect, data.chapters, '-- Select Chapter --');
+                        chapterSelect.disabled = false;
+                    })
+                    .catch(error => {
+                        console.error('Error fetching chapters:', error);
+                        chapterSelect.innerHTML = '<option value="">Error loading chapters</option>';
+                        chapterSelect.disabled = true;
+                    });
+            }
+        });
+
+        // --- Initial Population on Page Load / Form Initialization ---
+        // This part is crucial for pre-filled forms (e.g., editing) or forms that load with initial data.
+        // It simulates the 'change' event on the respective parent element if it has an initial value.
+        
+        // If level has an initial value (not the placeholder), trigger its change event.
+        if (levelSelect.value && levelSelect.value !== '') {
+             levelSelect.dispatchEvent(new Event('change'));
+        }
+
+        // If unite has an initial value, wait a bit for the level change to potentially populate it, 
+        // then trigger its change event to load chapters.
+        // This setTimeout can be tricky and might need adjustment or a more robust
+        // mechanism if the DOM isn't ready or AJAX responses are slow.
+        const initialUniteValue = uniteSelect.value;
+        if (initialUniteValue && initialUniteValue !== '') {
+            setTimeout(() => {
+                uniteSelect.dispatchEvent(new Event('change'));
+            }, 150); // Small delay to ensure Unite select is populated if it was loaded via AJAX from initial level.
+        }
+    }
+
+    // Ensure the script runs after the DOM is fully loaded
+    document.addEventListener('DOMContentLoaded', setupCascadingDropdowns);
+</script>
+{% endblock %}
+

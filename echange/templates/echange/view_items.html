@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+
+{% block title %}My Shared Items{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <h2 class="text-center mb-4">My Shared Items</h2>
+
+    {% if shared_items %}
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+            {% for item in shared_items %}
+                <div class="col">
+                    <div class="card h-100">
+                        <div class="card-header d-flex justify-content-between align-items-center bg-light">
+                            <span class="badge bg-{{ item.is_image|yesno:'primary,secondary' }}">
+                                {{ item.get_item_type_display }}
+                            </span>
+                            <div>
+                                <small class="text-muted me-2">By: {{ item.uploaded_by.username }}</small>
+                                <small class="text-muted">{{ item.uploaded_at|date:"Y-m-d H:i" }}</small>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <h5 class="card-title">{{ item.subject }}</h5>
+                            {% if item.chapter %}
+                                <h6 class="card-subtitle mb-2 text-muted">{{ item.chapter }}</h6>
+                            {% endif %}
+                            
+                            {# Display image if it's an image #}
+                            {% if item.is_image %}
+                                <a href="{{ item.shared_content.url }}" target="_blank">
+                                    <img src="{{ item.shared_content.url }}" class="card-img-top img-thumbnail mb-3" alt="{{ item.subject }}" style="max-height: 200px; object-fit: contain;">
+                                </a>
+                            {% endif %}
+                            
+                            {# Link to download file #}
+                            <p class="card-text">
+                                <a href="{{ item.shared_content.url }}" target="_blank" class="btn btn-primary btn-sm">
+                                    {% if item.is_image %}View Original{% else %}Download File{% endif %}
+                                </a>
+                            </p>
+                        </div>
+                        <div class="card-footer text-muted">
+                            <a href="mailto:{{ item.uploaded_by.email }}" class="text-decoration-none">Contact Uploader</a>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="alert alert-info text-center" role="alert">
+            No items shared by you yet. <a href="{% url 'lesson_exchange:upload_item' %}" class="alert-link">Upload your first item!</a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

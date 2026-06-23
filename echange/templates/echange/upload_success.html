@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+
+{% block title %}Upload Successful{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="card text-center">
+        <div class="card-body">
+            <h2 class="card-title text-success mb-4"><i class="bi bi-check-circle-fill"></i> Upload Successful!</h2>
+            <p class="lead">Your files and/or images have been uploaded.</p>
+            <hr>
+            <h3>Your Recent Uploads:</h3>
+            {% if recent_items %}
+                <ul class="list-group list-group-flush">
+                    {% for item in recent_items %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>{{ item.get_item_type_display }}</strong> - {{ item.subject }} 
+                                {% if item.chapter %}({{ item.chapter }}){% endif %}
+                                <br>
+                                <small class="text-muted">Uploaded by: {{ item.uploaded_by.username }} on {{ item.uploaded_at|date:"Y-m-d H:i" }}</small>
+                            </div>
+                            <a href="{{ item.shared_content.url }}" target="_blank" class="btn btn-sm btn-outline-primary">View</a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p>No recent uploads found for you.</p>
+            {% endif %}
+            <div class="mt-4">
+                <a href="{% url 'echange:upload_item' %}" class="btn btn-secondary me-2">Upload More</a>
+                <a href="{% url 'echange:view_items' %}" class="btn btn-info">View All My Items</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
